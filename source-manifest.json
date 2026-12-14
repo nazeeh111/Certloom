@@ -3,8 +3,8 @@
   "files": [
     {
       "path": "app.mjs",
-      "bytes": 29979,
-      "sha256": "b27ed9052940e1d482a773fb84ad4050914cb87b916ac6a07926530b48331e59"
+      "bytes": 30269,
+      "sha256": "84a21b54a3ec9509c46d97b1191cec9c4b9e9341f198f2bdc268b88a76819a0b"
     },
     {
       "path": "fonts/IBMPlexMono-Regular.woff2",
