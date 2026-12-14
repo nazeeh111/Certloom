@@ -186,6 +186,21 @@ export function zipStored(files) {
   return archive;
 }
 
+export function receipt(evidence, { bundle = false } = {}) {
+  const record = {
+    format: "certloom-verification-v1",
+    certificate_sha256: evidence.certificateHash,
+    scope: "Exact stored binary64 linear system; identity is not authenticity.",
+    result: evidence.result,
+  };
+  const readable = encoder.encode(JSON.stringify(record, null, 2) + "\n");
+  if (!bundle || readable.length <= MAX_BYTES) return readable;
+  const compact = encoder.encode(JSON.stringify(record) + "\n");
+  if (compact.length > MAX_BYTES)
+    throw new Error("The receipt exceeds the 2 MiB ZIP member limit. Share the original certificate JSON instead.");
+  return compact;
+}
+
 export async function zipWithChecksums(files) {
   const sorted = [...files].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   const lines = [];
@@ -590,21 +605,6 @@ async function init() {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  function receipt(evidence) {
-    return encoder.encode(
-      JSON.stringify(
-        {
-          format: "certloom-verification-v1",
-          certificate_sha256: evidence.certificateHash,
-          scope:
-            "Exact stored binary64 linear system; identity is not authenticity.",
-          result: evidence.result,
-        },
-        null,
-        2,
-      ) + "\n",
-    );
-  }
   $("download-receipt").addEventListener("click", () => {
     if (current)
       download(receipt(current), "verification.json", "application/json");
@@ -633,7 +633,7 @@ async function init() {
           name: "certificate.json",
           bytes: encoder.encode(evidence.certificate),
         },
-        { name: "verification.json", bytes: receipt(evidence) },
+        { name: "verification.json", bytes: receipt(evidence, { bundle: true }) },
         { name: "README.txt", bytes: encoder.encode(instructions) },
         { name: "LICENSE-FIPY.txt", bytes: terms },
       ]);

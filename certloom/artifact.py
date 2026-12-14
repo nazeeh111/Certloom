@@ -70,13 +70,20 @@ def bundle_members(text):
         "scope": "Exact stored binary64 linear system; identity is not authenticity.",
         "result": result,
     }
+    encoded = (json.dumps(receipt, indent=2) + "\n").encode()
+    if len(encoded) > MAX_MEMBER_BYTES:
+        encoded = (json.dumps(receipt, separators=(",", ":")) + "\n").encode()
+        if len(encoded) > MAX_MEMBER_BYTES:
+            raise VerificationError(
+                "Receipt exceeds the 2 MiB bundle member limit. Share the original certificate JSON instead."
+            )
     files = {
         "certificate.json": certificate,
         "checker.py": checker_source().encode("utf-8"),
         "LICENSE-FIPY.txt": asset_directory("examples")
         .joinpath("FIPY-TERMS.txt")
         .read_bytes(),
-        "verification.json": (json.dumps(receipt, indent=2) + "\n").encode(),
+        "verification.json": encoded,
         "README.txt": b"Certloom numerical result artifact\n\nWith a separately installed trusted Certloom, run certloom verify-bundle on the ZIP. The bundled checker is not executed. If you choose to run the extracted checker.py, first establish trust in that file, then run python3 -I -S checker.py certificate.json and compare its output with verification.json. Checksums identify bytes, not authorship. Exit 0 means an enclosure is certified, 3 means the proof premise failed, 2 means invalid input or a file error. The checker recomputes the claim from the stored matrix, right-hand side, proposed answer and proof witness (positive weights for sparse mode, approximate inverse for dense mode). A wide valid enclosure is not necessarily an accurate answer; threshold decisions are separate. This checks the exact represented binary64 equations, not physical model truth, measurements or producer authenticity. Source and method: https://github.com/nazeeh111/Certloom .\n",
     }
     files["SHA256SUMS"] = "".join(
@@ -123,6 +130,12 @@ def _unique_pairs(pairs):
 
 def verify_bundle(path):
     """Admit bounded source-bearing ZIP data and recompute with the installed engine."""
+    checked, _ = _checked_bundle(path)
+    return checked
+
+
+def _checked_bundle(path):
+    """Return the checked result and certificate digest from a single archive read."""
     try:
         with Path(path).open("rb") as stream:
             raw = stream.read(MAX_ARCHIVE_BYTES + 1)
@@ -173,8 +186,9 @@ def verify_bundle(path):
         result = verify_text(files["certificate.json"].decode("utf-8"))
         if json.dumps(receipt["result"], sort_keys=True, allow_nan=False) != json.dumps(result, sort_keys=True, allow_nan=False):
             raise VerificationError("Receipt result disagrees with trusted recomputation.")
-        return {"checksums": "verified" if "SHA256SUMS" in files else "absent",
-                "checker": "matches-installed", "result": result,
-                "scope": "Byte consistency is not producer authentication."}
+        checked = {"checksums": "verified" if "SHA256SUMS" in files else "absent",
+                   "checker": "matches-installed", "result": result,
+                   "scope": "Byte consistency is not producer authentication."}
+        return checked, receipt["certificate_sha256"]
     except (zipfile.BadZipFile, EOFError, UnicodeError, ValueError, RecursionError, zlib.error, RuntimeError, NotImplementedError) as error:
         raise VerificationError("Invalid or unsupported bundle: " + str(error)) from error

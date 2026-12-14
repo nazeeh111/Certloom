@@ -4,7 +4,7 @@
 
 Check a numerical answer against its stored equations. Inspect exact error bounds, then export a proof a recipient can recheck with plain Python.
 
-[Open the workbench](https://nazeeh111.github.io/Certloom/) · [Verify a received proof](#verify-a-received-bundle) · [Method and limits](https://nazeeh111.github.io/Certloom/docs/method.html)
+[Open the workbench](https://nazeeh111.github.io/Certloom/) · [Check a contrast](#check-a-contrast) · [Verify a received proof](#verify-a-received-bundle) · [Method and limits](https://nazeeh111.github.io/Certloom/docs/method.html)
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/workbench/decision-mobile.png">
@@ -26,6 +26,36 @@ certloom verify-bundle certloom-proof.zip
 Or check the [retained six-member `transient-proof.zip`](docs/presentation/transient-proof.zip), substituting that filename.
 
 The check covers the **exact stored binary64 equations**, not discretization error, the full time-stepping trajectory or a physical measurement. A certified enclosure can still leave a threshold undecidable; failed proof weights do not prove singularity. [Executed recipient and tamper checks](docs/presentation/handoff-checks.json) · [Install from current source](#install-or-use-the-source).
+
+## Check a contrast
+
+**Does component 19 exceed component 399 by more than 0.8?** The sender
+asked about a single component. A recipient can ask a new question without
+changing the proof. From this checkout, run the following with Python 3.10+
+and no installed dependencies.
+
+```sh
+python3 -m certloom assess docs/presentation/transient-proof.zip --term 19 --term 399:-1 --above 0.8
+```
+
+The answer is **`above`**. After verifying the original ZIP, Certloom encloses
+the difference in **[0.800706409276042206, 0.800706409276053179]**.
+These displayed endpoints round outward. The verdict uses the exact fractions
+included in the output. Change the threshold to `0.80070640927605` and the
+same proof leaves the question **`undecidable`**.
+
+Use `--term INDEX` for one component. Add `--term INDEX:COEFFICIENT` to form a
+difference, weighted sum or mean. Indices start at zero. Coefficients and the
+threshold are exact decimal text. The original proof keeps its binary64
+interpretation. [Python API, reasoning and input limits](docs/assessment.md).
+
+| Exit | Meaning for `assess` |
+| --- | --- |
+| 0 | `above` means the entire enclosure is strictly above the threshold. |
+| 1 | `not_above` means even the upper bound is at or below it. |
+| 2 | Invalid question, input or destination. See stderr. |
+| 3 | `not_certified` means the proof premise failed. No bounds are asserted. |
+| 4 | `undecidable` means the enclosure overlaps the strict decision boundary. |
 
 <details>
 <summary>Captured equations, all 400 bounds and the retained handoff</summary>
@@ -57,9 +87,6 @@ The [completed recipient checks](docs/presentation/handoff-checks.json) independ
 Earlier pinned-source captures remain available: [desktop workbench](docs/presentation/workbench-desktop.png) · [390px bounds view](docs/presentation/workbench-mobile.png). Their original source and actions are documented in the retained handoff record; the new decision and component captures above use the current workbench.
 
 </details>
-
-<details>
-<summary>Installation, producer APIs, exact methods and development</summary>
 
 ## Install or use the source
 
@@ -175,7 +202,7 @@ python3 scripts/check_installed.py --wheel dist/certloom-0.2.1.dev0-py3-none-any
 
 The verifier needs no third-party Python runtime packages. Node runs the separate JavaScript checks. Source builds use setuptools; the release packager also has a standard-library path. [MIT licensed](LICENSE), with the NIST example notices retained. See [SECURITY.md](SECURITY.md) for reporting implementation defects.
 
-### Verify a received bundle
+## Verify a received bundle
 
 Run `certloom verify-bundle proof.zip` to check the member set and receipt,
 compare the bundled checker to this installation, and recompute with the installed
@@ -188,4 +215,7 @@ refused; use the matching trusted release. Unsupported archive formats and
 oversized inputs are refused. Output publication requires hard-link support in
 the destination filesystem and never replaces an existing path.
 
-</details>
+If a receipt would exceed the 2 MiB ZIP member limit, the exporter first removes
+indentation. If it still cannot fit, no ZIP is published. Share the original
+certificate JSON and run `certloom verify certificate.json` or
+`certloom assess certificate.json --term 0 --above 0` with your own question.
