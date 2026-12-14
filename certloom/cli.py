@@ -26,6 +26,12 @@ def _terms(specs):
     return terms
 
 
+def _single(values, option):
+    if len(values) != 1 or not values[0]:
+        raise VerificationError(f"Supply exactly one nonempty {option} value.")
+    return values[0]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="certloom",
@@ -35,7 +41,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify", help="Recompute an exact stored-system certificate")
     verify.add_argument("certificate")
-    verify.add_argument("--out", help="Write a separate JSON result; existing files refuse")
+    verify.add_argument(
+        "--out", action="append", help="Write a separate JSON result; existing files refuse"
+    )
     query = commands.add_parser(
         "assess",
         help="Test your own strict threshold for a component or signed sum",
@@ -56,13 +64,15 @@ def main(argv=None):
         metavar="INDEX[:COEFFICIENT]",
         help="Zero-based component and optional exact decimal weight (default 1). Repeat as needed.",
     )
-    query.add_argument("--above", required=True, metavar="DECIMAL", help="Strict lower threshold")
-    query.add_argument("--out", help="Write the assessment to a new JSON file")
+    query.add_argument(
+        "--above", action="append", required=True, metavar="DECIMAL", help="Strict lower threshold"
+    )
+    query.add_argument("--out", action="append", help="Write the assessment to a new JSON file")
     bundle = commands.add_parser(
         "bundle", help="Export input, result and standalone Python checker"
     )
     bundle.add_argument("certificate")
-    bundle.add_argument("--out", required=True)
+    bundle.add_argument("--out", action="append", required=True)
     bundle_verify = commands.add_parser(
         "verify-bundle", help="Check a bundle using the installed trusted engine"
     )
@@ -71,11 +81,13 @@ def main(argv=None):
         "reweight", help="Find certified weights for a sparse certificate"
     )
     reweight.add_argument("certificate")
-    reweight.add_argument("--out", required=True, help="Write a new certificate")
+    reweight.add_argument("--out", action="append", required=True, help="Write a new certificate")
     site = commands.add_parser("build-site", help="Build a static browser lab into a new directory")
-    site.add_argument("--out", required=True)
+    site.add_argument("--out", action="append", required=True)
     args = parser.parse_args(argv)
     try:
+        if getattr(args, "out", None) is not None:
+            args.out = _single(args.out, "--out")
         if args.command == "build-site":
             result = build(args.out)
             print(json.dumps({"out": args.out, "files": len(result["files"])}))
@@ -91,7 +103,12 @@ def main(argv=None):
             print(json.dumps(write_bundle(read_certificate(args.certificate), args.out)))
         else:
             if args.command == "assess":
-                result = assess(args.proof, _terms(args.term), args.above, bundle=args.bundle)
+                result = assess(
+                    args.proof,
+                    _terms(args.term),
+                    _single(args.above, "--above"),
+                    bundle=args.bundle,
+                )
             elif args.command == "verify-bundle":
                 result = verify_bundle(args.bundle)
             else:

@@ -57,6 +57,9 @@ Only the final display rounds, away from the enclosed values.
   [decision status](../README.md#check-a-contrast). The exact normalized
   bounds are `lower` and `upper`. The `display` strings are outward-rounded
   to 18 decimal places. Failed proof premises yield a reason without bounds.
+- Supply one threshold and at most one nonempty output path. The Python
+  API snapshots the coefficients before reading the proof, so later edits
+  to a form cannot change the terms reported for that decision.
 - Save the report with `--out answer.json` at a fresh path. Keep the
   certificate or proof alongside it. A recipient can rerun the same question
   and compare both the digest and the result. A matching digest establishes

@@ -39,7 +39,11 @@ def assess(path, terms, above, *, bundle=False):
     bundle with a different filename. The caller never supplies the proof result.
     """
     threshold = _decimal(above)
-    if not isinstance(terms, dict) or not 1 <= len(terms) <= MAX_SPARSE_DIMENSION:
+    if not isinstance(terms, dict):
+        raise VerificationError("Supply a dictionary of component coefficients.")
+    # Never consult the caller's live form again while verification is running.
+    terms = dict(terms)
+    if not 1 <= len(terms) <= MAX_SPARSE_DIMENSION:
         raise VerificationError("Supply one nonzero coefficient per requested component.")
     weights = {}
     for index, text in terms.items():

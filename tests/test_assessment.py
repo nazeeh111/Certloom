@@ -10,8 +10,9 @@ from fractions import Fraction
 from hashlib import sha256
 from itertools import product
 from pathlib import Path
+from unittest.mock import patch
 
-from certloom.artifact import verify_bundle, write_bundle
+from certloom.artifact import _checked_bundle, verify_bundle, write_bundle
 from certloom.assessment import assess
 from certloom.cli import main
 from certloom.engine import VerificationError, verify
@@ -147,3 +148,31 @@ class RecipientTests(unittest.TestCase):
         result = verify_bundle(dest)["result"]
         self.assertEqual(result["status"], "certified")
         self.assertEqual(len(result["enclosures"]), n)
+
+    def test_live_query_edit_cannot_change_reported_terms(self):
+        terms = {19: "1", 399: "-1"}
+
+        def read_while_editing(path):
+            terms[19] = "-1"
+            return _checked_bundle(path)
+
+        with patch("certloom.assessment._checked_bundle", read_while_editing):
+            report = assess(ARCHIVE, terms, "0.8")
+        self.assertEqual(report["status"], "above")
+        recorded = {t["index"]: t["coefficient"] for t in report["terms"]}
+        self.assertEqual(recorded, {19: "1", 399: "-1"})
+        self.assertEqual(assess(ARCHIVE, recorded, report["above"]), report)
+
+    def test_repeated_or_empty_options_are_refused_before_output(self):
+        request = [ARCHIVE, "--term", "19", "--term", "399:-1"]
+        dest = self.root / "answer.json"
+        for first in ("1", "malformed", "0.8"):
+            self.call(2, *request, "--above", first, "--above", "0.8", "--out", dest)
+            self.assertFalse(dest.exists())
+        self.call(2, *request, "--above", "0.8", "--out", "")
+        self.call(
+            2, *request, "--above", "0.8", "--out", dest, "--out", self.root / "different.json"
+        )
+        self.assertFalse(dest.exists())
+        self.assertEqual(self.call(0, *request, "--above", "0.8")["status"], "above")
+        self.assertEqual(self.call(1, *request, "--above", "1")["status"], "not_above")
