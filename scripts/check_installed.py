@@ -176,6 +176,13 @@ def check(source):
         )
         checks.append("actual installed ladder claim and Hilbert12 refused exit3")
 
+        archived = package / "docs/presentation/transient-proof.zip"
+        assessment = json.loads(run([executable, "assess", archived,
+                                     "--term", "19", "--term", "399:-1", "--above", "0.8"]).stdout)
+        assert assessment["status"] == "above"
+        assert assessment["display"]["lower"] == "0.800706409276042206"
+        checks.append("trusted archived proof and exact contrast from installed package")
+
         sparse = package / "examples/fipy-steady400.json"
         expected_sparse = verify_text(sparse.read_text(encoding="utf-8"))
         sparse_result = json.loads(run([executable, "verify", sparse]).stdout)

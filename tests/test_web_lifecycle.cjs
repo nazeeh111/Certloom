@@ -6,12 +6,21 @@ const { pathToFileURL } = require("node:url");
 
 (async () => {
   const source = path.resolve(__dirname, "../web/app.mjs");
-  const { createVerifier, zipStored, shouldFocusResult, handoffResultFocus } = await import(pathToFileURL(source));
+  const { createVerifier, receipt: proofReceipt, zipStored, shouldFocusResult, handoffResultFocus } = await import(pathToFileURL(source));
   const checks = [];
   function check(name, action) {
     action();
     checks.push(name);
   }
+  check("compact oversized ZIP receipts or refuse before download", () => {
+    const evidence = {certificateHash: "a".repeat(64), result: Array(300000).fill(0)};
+    assert.ok(proofReceipt(evidence).length > 2 * 1024 * 1024);
+    const compact = proofReceipt(evidence, {bundle: true});
+    assert.ok(compact.length < 2 * 1024 * 1024);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(compact)).result, evidence.result);
+    evidence.result = "x".repeat(2 * 1024 * 1024);
+    assert.throws(() => proofReceipt(evidence, {bundle: true}), /2 MiB/);
+  });
   check("result focus only follows an unchanged initiated control", () => {
     const original = {initiatedOnControl:true, activeIsControl:false, activeIsBody:true, interactionUnchanged:true, documentHasFocus:true};
     assert.equal(shouldFocusResult(original), true);
