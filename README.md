@@ -88,6 +88,18 @@ Earlier pinned-source captures remain available: [desktop workbench](docs/presen
 
 </details>
 
+## Certify a NumPy solve
+
+`numpy.linalg.solve` returns an answer without an error bound. This example solves a small 1D Poisson system in float64 and float32, certifies both solutions, exports the float64 certificate as a proof bundle, and rechecks that bundle the way a recipient would.
+
+From the repository root, with NumPy installed:
+
+```sh
+python3 examples/numpy_poisson_certificate.py
+```
+
+The printed bounds cover the stored linear system only, not the discretization error of the finite-difference model.
+
 ## Install or use the source
 
 Certloom is the product, package and command name. The current source is unreleased `0.2.1.dev0`. The historical 0.2.0 wheel and proof retain their original checker and bundle format.
